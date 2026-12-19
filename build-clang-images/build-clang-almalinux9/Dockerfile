@@ -53,6 +53,15 @@ RUN ${CXX} --version
 # remove gcc pulled in as clang dependency
 RUN rpm -e --nodeps gcc gcc-c++
 
-# fix wrong libctf version
-RUN ln -fs /opt/rh/gcc-toolset-14/root/usr/lib64/libctf.so.0.0.0 /usr/lib64/libctf.so.0.0.0; \
-    ln -fs /opt/rh/gcc-toolset-14/root/usr/lib64/libctf-nobfd.so.0.0.0 /usr/lib64/libctf-nobfd.so.0.0.0
+# Use the libctf libraries shipped by the installed GCC toolset, if present.
+RUN set -eu; \
+    toolset=$(rpm -qa --qf '%{NAME}\n' 'gcc-toolset-*-binutils' | sort -V | tail -n 1); \
+    if [ -n "$toolset" ]; then \
+        libdir=$(rpm -ql "$toolset" | sed -n 's|/libctf-nobfd.so.0.0.0$||p'); \
+        test -f "$libdir/libctf.so.0.0.0"; \
+        test -f "$libdir/libctf-nobfd.so.0.0.0"; \
+        ln -fs "$libdir/libctf.so.0.0.0" /usr/lib64/libctf.so.0.0.0; \
+        ln -fs "$libdir/libctf-nobfd.so.0.0.0" /usr/lib64/libctf-nobfd.so.0.0.0; \
+    fi; \
+    readelf --version; \
+    objcopy --version
